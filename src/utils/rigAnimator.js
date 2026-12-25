@@ -103,10 +103,12 @@ var POSE_KEYS = [
   "thighLrz",
   "kneeLrx",
   "ankleLrx",
+  "toeLrx",
   "thighRrx",
   "thighRrz",
   "kneeRrx",
   "ankleRrx",
+  "toeRrx",
   "mouthOpen",
   "smileL",
   "smileR",
@@ -210,10 +212,12 @@ function createPoseChannels(dropAngle) {
     thighLrz: 0,
     kneeLrx: 0,
     ankleLrx: 0,
+    toeLrx: 0,
     thighRrx: 0,
     thighRrz: 0,
     kneeRrx: 0,
     ankleRrx: 0,
+    toeRrx: 0,
     mouthOpen: 0,
     smileL: 0.35,
     smileR: 0.35,
@@ -370,6 +374,10 @@ function prepareAvatarMaterials(root, isChibiHint = false) {
         mat.map.colorSpace = THREE.SRGBColorSpace;
         mat.map.needsUpdate = true;
       }
+      if ("emissiveMap" in mat && mat.emissiveMap instanceof THREE.Texture) {
+        mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+        mat.emissiveMap.needsUpdate = true;
+      }
       if (isMouthMat && detectedChibi) {
         chibiMouthMesh = mesh;
       }
@@ -382,6 +390,17 @@ function prepareAvatarMaterials(root, isChibiHint = false) {
         mat.metalness = 0;
         mat.envMapIntensity = 0.25;
         mat.toneMapped = true;
+        mat.side = THREE.DoubleSide;
+        if (/^(mtl_bdy1032_30(\.001)?|.*alpha0(\.001)?)$/i.test(matName) || mat.emissiveMap && /bdy|alpha0/i.test(matName)) {
+          mat.emissiveIntensity = 0;
+          mat.emissive.setHex(0);
+        }
+      } else {
+        mat.side = THREE.DoubleSide;
+      }
+      if (/(mtl_bdy1032_30_Alpha1|Alpha1\.001|mtl_chr1032_02_hair_Alpha0)/i.test(matName)) {
+        mat.transparent = true;
+        mat.depthWrite = false;
       }
       if (detectedChibi && CHIBI_OVERLAY_PATTERN.test(keyName)) {
         mat.transparent = true;
@@ -424,9 +443,11 @@ var AgnesRigAnimator = class {
   thighL;
   kneeL;
   ankleL;
+  toeL;
   thighR;
   kneeR;
   ankleR;
+  toeR;
   earL1;
   earL2;
   earL3;
@@ -537,26 +558,28 @@ var AgnesRigAnimator = class {
       return found ? bindBone(wrapper, found) : null;
     };
     const findMany = (regex) => allNodes.filter((n) => regex.test(n.name)).map((n) => bindBone(wrapper, n));
-    this.hip = findOne(/^Hip(_\d+)?$/i);
-    this.waist = findOne(/^Waist(_\d+)?$/i);
-    this.spine = findOne(/^Spine(_\d+)?$/i);
-    this.chest = findOne(/^Chest(_\d+)?$/i);
-    this.neck = findOne(/^Neck(_\d+)?$/i);
-    this.head = findOne(/^Head(_\d+)?$/i);
-    this.shoulderL = findOne(/^Shoulder_L(_\d+)?$/i);
-    this.armL = findOne(/^Arm_L(_\d+)?$/i);
-    this.elbowL = findOne(/^Elbow_L(_\d+)?$/i);
-    this.wristL = findOne(/^Wrist_L(_\d+)?$/i);
-    this.shoulderR = findOne(/^Shoulder_R(_\d+)?$/i);
-    this.armR = findOne(/^Arm_R(_\d+)?$/i);
-    this.elbowR = findOne(/^Elbow_R(_\d+)?$/i);
-    this.wristR = findOne(/^Wrist_R(_\d+)?$/i);
-    this.thighL = findOne(/^Thigh_L(_\d+)?$/i);
-    this.kneeL = findOne(/^Knee_L(_\d+)?$/i);
-    this.ankleL = findOne(/^Ankle_L(_\d+)?$/i);
-    this.thighR = findOne(/^Thigh_R(_\d+)?$/i);
-    this.kneeR = findOne(/^Knee_R(_\d+)?$/i);
-    this.ankleR = findOne(/^Ankle_R(_\d+)?$/i);
+    this.hip = findOne(/^(?:Hip|Hips|Position|mixamorig:?Hips)(_\d+)?$/i);
+    this.waist = findOne(/^(?:Waist|Spine1|mixamorig:?Spine1)(_\d+)?$/i);
+    this.spine = findOne(/^(?:Spine|mixamorig:?Spine)(_\d+)?$/i);
+    this.chest = findOne(/^(?:Chest|UpperBody|Upper_?Chest|mixamorig:?Spine2)(_\d+)?$/i);
+    this.neck = findOne(/^(?:Neck|mixamorig:?Neck)(_\d+)?$/i);
+    this.head = findOne(/^(?:Head|mixamorig:?Head)(_\d+)?$/i);
+    this.shoulderL = findOne(/^(?:Shoulder_L|LeftShoulder|mixamorig:?LeftShoulder)(_\d+)?$/i);
+    this.armL = findOne(/^(?:Arm_L|LeftArm|mixamorig:?LeftArm)(_\d+)?$/i);
+    this.elbowL = findOne(/^(?:Elbow_L|LeftForeArm|mixamorig:?LeftForeArm)(_\d+)?$/i);
+    this.wristL = findOne(/^(?:Wrist_L|LeftHand|mixamorig:?LeftHand)(_\d+)?$/i);
+    this.shoulderR = findOne(/^(?:Shoulder_R|RightShoulder|mixamorig:?RightShoulder)(_\d+)?$/i);
+    this.armR = findOne(/^(?:Arm_R|RightArm|mixamorig:?RightArm)(_\d+)?$/i);
+    this.elbowR = findOne(/^(?:Elbow_R|RightForeArm|mixamorig:?RightForeArm)(_\d+)?$/i);
+    this.wristR = findOne(/^(?:Wrist_R|RightHand|mixamorig:?RightHand)(_\d+)?$/i);
+    this.thighL = findOne(/^(?:Thigh_L|LeftUpLeg|mixamorig:?LeftUpLeg)(_\d+)?$/i);
+    this.kneeL = findOne(/^(?:Knee_L|LeftLeg|mixamorig:?LeftLeg)(_\d+)?$/i);
+    this.ankleL = findOne(/^(?:Ankle_L|LeftFoot|mixamorig:?LeftFoot)(_\d+)?$/i);
+    this.toeL = findOne(/^(?:Toe_L|LeftToeBase|mixamorig:?LeftToeBase)(_\d+)?$/i);
+    this.thighR = findOne(/^(?:Thigh_R|RightUpLeg|mixamorig:?RightUpLeg)(_\d+)?$/i);
+    this.kneeR = findOne(/^(?:Knee_R|RightLeg|mixamorig:?RightLeg)(_\d+)?$/i);
+    this.ankleR = findOne(/^(?:Ankle_R|RightFoot|mixamorig:?RightFoot)(_\d+)?$/i);
+    this.toeR = findOne(/^(?:Toe_R|RightToeBase|mixamorig:?RightToeBase)(_\d+)?$/i);
     this.earL1 = findOne(/^Ear_01_L(_\d+)?$/i);
     this.earL2 = findOne(/^Ear_02_L(_\d+)?$/i);
     this.earL3 = findOne(/^Ear_03_L(_\d+)?$/i);
@@ -689,10 +712,12 @@ var AgnesRigAnimator = class {
     t.thighLrz = 0;
     t.kneeLrx = 0;
     t.ankleLrx = 0;
+    t.toeLrx = 0;
     t.thighRrx = 0;
     t.thighRrz = 0;
     t.kneeRrx = 0;
     t.ankleRrx = 0;
+    t.toeRrx = 0;
     t.mouthOpen = 0;
     t.smileL = 0.34 + Math.sin(elapsed * 0.42) * 0.12;
     t.smileR = 0.34 + Math.sin(elapsed * 0.42) * 0.12;
@@ -939,29 +964,51 @@ var AgnesRigAnimator = class {
       if (cycle < 0.34) {
         const p = easeInOut(cycle / 0.34);
         const bounce = Math.abs(Math.sin(p * Math.PI * 2));
+        const sway = Math.sin(p * Math.PI * 2);
         const dip = 1 - bounce;
-        t.hipY = -0.04 * dip * chibiScale;
-        t.kneeLrx = 0.38 * dip;
-        t.kneeRrx = 0.38 * dip;
+        t.hipY = -0.044 * dip * chibiScale;
+        t.hipX = sway * 0.024 * chibiScale;
+        t.hipRz = sway * 0.06;
+        t.hipRy = sway * 0.09;
+        t.waistRz = -sway * 0.05;
+        t.chestRy = -sway * 0.1;
+        t.thighLrx = -0.22 * dip;
+        t.kneeLrx = 0.44 * dip;
+        t.ankleLrx = -0.2 * dip;
+        t.toeLrx = 0.14 * bounce;
+        t.thighRrx = -0.22 * dip;
+        t.kneeRrx = 0.44 * dip;
+        t.ankleRrx = -0.2 * dip;
+        t.toeRrx = 0.14 * bounce;
         t.armLrz = -0.38;
         t.armLrx = 0.45 + bounce * 0.25;
         t.elbowLry = -1.45;
         t.armRrz = 0.38;
         t.armRrx = 0.45 + bounce * 0.25;
         t.elbowRry = 1.45;
-        t.headRx = -0.04 + dip * 0.06;
-        t.earPerk = 0.65 + bounce * 0.25;
+        t.headRx = -0.04 + dip * 0.08;
+        t.headRz = -sway * 0.07;
+        t.earPerk = 0.65 + bounce * 0.28;
       } else if (cycle < 0.68) {
         const p = easeInOut((cycle - 0.34) / 0.34);
         const side = Math.sin(p * Math.PI * 2);
-        t.hipX = side * 0.032 * chibiScale;
-        t.hipRz = side * 0.08;
-        t.waistRz = -side * 0.06;
-        t.chestRy = -side * 0.12;
-        t.thighLrx = Math.max(0, side) * -0.25;
-        t.kneeLrx = Math.max(0, side) * 0.42;
-        t.thighRrx = Math.max(0, -side) * -0.25;
-        t.kneeRrx = Math.max(0, -side) * 0.42;
+        const dip = 1 - Math.abs(side);
+        t.hipY = -0.032 * dip * chibiScale;
+        t.hipX = side * 0.038 * chibiScale;
+        t.hipRz = side * 0.09;
+        t.hipRy = side * 0.12;
+        t.waistRz = -side * 0.07;
+        t.chestRy = -side * 0.14;
+        t.thighLrx = Math.max(0, side) * -0.28 - 0.14 * dip;
+        t.thighLrz = Math.max(0, side) * 0.08;
+        t.kneeLrx = Math.max(0, side) * 0.48 + 0.26 * dip;
+        t.ankleLrx = -0.18 * dip;
+        t.toeLrx = Math.max(0, -side) * 0.22;
+        t.thighRrx = Math.max(0, -side) * -0.28 - 0.14 * dip;
+        t.thighRrz = Math.max(0, -side) * -0.08;
+        t.kneeRrx = Math.max(0, -side) * 0.48 + 0.26 * dip;
+        t.ankleRrx = -0.18 * dip;
+        t.toeRrx = Math.max(0, side) * 0.22;
         t.armLrz = -0.45 + side * 0.35;
         t.armLrx = 0.32 + side * 0.2;
         t.elbowLry = -1.2;
@@ -969,18 +1016,29 @@ var AgnesRigAnimator = class {
         t.armRrx = 0.32 - side * 0.2;
         t.elbowRry = 1.2;
         t.headRz = side * 0.1;
-        t.earPerk = 0.5;
+        t.headRy = -side * 0.08;
+        t.earPerk = 0.5 + dip * 0.2;
       } else {
         const p = easeInOut((cycle - 0.68) / 0.32);
         const turn = Math.sin(p * Math.PI);
-        t.hipRy = turn * 0.22;
-        t.chestRy = -turn * 0.14;
+        t.hipY = -0.025 * turn * chibiScale;
+        t.hipRy = turn * 0.24;
+        t.hipRz = turn * 0.06;
+        t.chestRy = -turn * 0.16;
+        t.chestRx = -0.05 * turn;
+        t.thighLrx = -0.16 * turn;
+        t.kneeLrx = 0.32 * turn;
+        t.ankleLrx = -0.16 * turn;
+        t.thighRrx = -0.16 * turn;
+        t.kneeRrx = 0.32 * turn;
+        t.ankleRrx = -0.16 * turn;
         t.armLrz = -0.75 * turn - 0.25;
         t.armRrz = 0.75 * turn + 0.25;
         t.elbowLry = -0.65;
         t.elbowRry = 0.65;
         t.headRy = -turn * 0.12;
-        t.earPerk = 0.55;
+        t.headRx = -0.04 * turn;
+        t.earPerk = 0.55 + turn * 0.25;
       }
       t.smileL = 0.94;
       t.smileR = 0.94;
@@ -1034,15 +1092,26 @@ var AgnesRigAnimator = class {
       t.earPerk = 0.42 + Math.abs(sway) * 0.35;
       t.tailEnergy = 1.45;
     } else if (activeGesture === "six_seven") {
-      const phase = g % 1.2 / 1.2;
+      const phase = g % 0.95 / 0.95;
       const e = phase < 0.5 ? easeInOut(phase * 2) : easeInOut((1 - phase) * 2);
       const side = e * 2 - 1;
-      t.hipY = Math.abs(side) * 0.016 * chibiScale;
+      const dip = 1 - Math.abs(side);
+      t.hipY = -0.024 * dip * chibiScale;
+      t.hipX = side * 0.022 * chibiScale;
+      t.hipRy = side * 0.1;
+      t.hipRz = side * 0.06;
       t.waistRx = 0.04;
-      t.waistRz = side * 0.07;
+      t.waistRz = -side * 0.07;
+      t.chestRy = -side * 0.1;
       t.chestRz = side * 0.05;
+      t.thighLrx = -0.14 * dip;
+      t.kneeLrx = 0.28 * dip;
+      t.ankleLrx = -0.14 * dip;
+      t.thighRrx = -0.14 * dip;
+      t.kneeRrx = 0.28 * dip;
+      t.ankleRrx = -0.14 * dip;
       t.headRz = -side * 0.09;
-      t.headRx = -0.05 + Math.abs(side) * 0.05;
+      t.headRx = -0.05 + dip * 0.06;
       t.armLrx = 0.55 + side * 0.4;
       t.armLrz = -0.24;
       t.elbowLry = -0.95;
@@ -1056,41 +1125,60 @@ var AgnesRigAnimator = class {
       t.happyEye = 0.35;
       t.browL = 0.18;
       t.browR = 0.18;
-      t.earPerk = 0.35;
+      t.earPerk = 0.35 + dip * 0.18;
       t.tailEnergy = 1.25;
     } else if (activeGesture === "floss_fortnite") {
-      const cycle = g % 0.9 / 0.9;
+      const cycle = g % 0.88 / 0.88;
       const e = cycle < 0.5 ? easeInOut(cycle * 2) : easeInOut((1 - cycle) * 2);
       const swing = e * 2 - 1;
+      const dip = 1 - Math.abs(swing);
       const cross = cycle < 0.25 || cycle > 0.75 ? 1 : -1;
-      t.hipX = swing * 0.048 * chibiScale;
-      t.hipRz = -swing * 0.14;
-      t.waistRz = swing * 0.1;
-      t.chestRy = swing * 0.16;
+      t.hipY = -0.022 * dip * chibiScale;
+      t.hipX = swing * 0.052 * chibiScale;
+      t.hipRz = -swing * 0.16;
+      t.hipRy = swing * 0.12;
+      t.waistRz = swing * 0.11;
+      t.chestRy = -swing * 0.18;
+      t.headRz = -swing * 0.06;
+      t.headRx = dip * 0.05;
       t.armLrx = cross * 0.65;
       t.armLrz = -0.22 - swing * 0.42;
       t.elbowLrz = -0.18;
       t.armRrx = -cross * 0.65;
       t.armRrz = 0.22 - swing * 0.42;
       t.elbowRrz = 0.18;
-      t.kneeLrx = 0.08 + Math.abs(swing) * 0.08;
-      t.kneeRrx = 0.08 + Math.abs(swing) * 0.08;
+      t.thighLrx = -0.12 * dip;
+      t.kneeLrx = 0.24 * dip + Math.abs(swing) * 0.08;
+      t.ankleLrx = -0.12 * dip;
+      t.thighRrx = -0.12 * dip;
+      t.kneeRrx = 0.24 * dip + Math.abs(swing) * 0.08;
+      t.ankleRrx = -0.12 * dip;
       t.smileL = 0.65;
       t.smileR = 0.65;
-      t.earPerk = 0.3;
+      t.earPerk = 0.35 + dip * 0.2;
       t.tailEnergy = 1.5;
     } else if (activeGesture === "default_dance_fortnite") {
-      const phase = g % 1.4 / 1.4;
+      const phase = g % 1.35 / 1.35;
       const e = phase < 0.5 ? easeInOut(phase * 2) : easeInOut((1 - phase) * 2);
       const step = e * 2 - 1;
       const hop = easeInOut(1 - Math.abs(phase * 2 - 1));
-      t.hipY = hop * 0.028 * chibiScale;
-      t.hipRy = step * 0.22;
-      t.chestRy = -step * 0.18;
-      t.thighLrx = Math.max(0, step) * -0.35;
-      t.kneeLrx = Math.max(0, step) * 0.55;
-      t.thighRrx = Math.max(0, -step) * -0.35;
-      t.kneeRrx = Math.max(0, -step) * 0.55;
+      const dip = 1 - hop;
+      t.hipY = (hop * 0.032 - dip * 0.025) * chibiScale;
+      t.hipX = step * 0.028 * chibiScale;
+      t.hipRy = step * 0.24;
+      t.hipRz = step * 0.07;
+      t.chestRy = -step * 0.2;
+      t.waistRz = -step * 0.06;
+      t.headRy = -step * 0.1;
+      t.headRx = dip * 0.06;
+      t.thighLrx = Math.max(0, step) * -0.38 - 0.12 * dip;
+      t.kneeLrx = Math.max(0, step) * 0.6 + 0.24 * dip;
+      t.ankleLrx = -0.14 * dip;
+      t.toeLrx = Math.max(0, step) * 0.22;
+      t.thighRrx = Math.max(0, -step) * -0.38 - 0.12 * dip;
+      t.kneeRrx = Math.max(0, -step) * 0.6 + 0.24 * dip;
+      t.ankleRrx = -0.14 * dip;
+      t.toeRrx = Math.max(0, -step) * 0.22;
       t.armLrz = -0.35 + Math.abs(step) * 0.55;
       t.elbowLry = -0.85;
       t.armRrz = 0.35 - Math.abs(step) * 0.55;
@@ -1098,43 +1186,60 @@ var AgnesRigAnimator = class {
       t.smileL = 0.8;
       t.smileR = 0.8;
       t.happyEye = 0.55;
-      t.earPerk = 0.4;
+      t.earPerk = 0.4 + hop * 0.25;
       t.tailEnergy = 1.55;
     } else if (activeGesture === "take_the_l_fortnite") {
-      const phase = g % 1 / 1;
+      const phase = g % 0.96 / 0.96;
       const e = phase < 0.5 ? easeInOut(phase * 2) : easeInOut((1 - phase) * 2);
       const hop = e * 2 - 1;
       const bounce = Math.abs(hop);
-      t.hipY = bounce * 0.03 * chibiScale;
-      t.hipRz = hop * 0.08;
-      t.thighLrx = hop > 0 ? -0.45 * bounce : 0.05;
-      t.kneeLrx = hop > 0 ? 0.72 * bounce : 0.08;
-      t.thighRrx = hop < 0 ? -0.45 * bounce : 0.05;
-      t.kneeRrx = hop < 0 ? 0.72 * bounce : 0.08;
+      const dip = 1 - bounce;
+      t.hipY = (bounce * 0.032 - dip * 0.024) * chibiScale;
+      t.hipX = hop * 0.024 * chibiScale;
+      t.hipRz = hop * 0.09;
+      t.hipRy = -hop * 0.12;
+      t.chestRy = hop * 0.1;
+      t.thighLrx = hop > 0 ? -0.48 * bounce : -0.12 * dip;
+      t.kneeLrx = hop > 0 ? 0.76 * bounce : 0.24 * dip;
+      t.ankleLrx = -0.14 * dip;
+      t.toeLrx = hop > 0 ? 0.26 * bounce : 0;
+      t.thighRrx = hop < 0 ? -0.48 * bounce : -0.12 * dip;
+      t.kneeRrx = hop < 0 ? 0.76 * bounce : 0.24 * dip;
+      t.ankleRrx = -0.14 * dip;
+      t.toeRrx = hop < 0 ? 0.26 * bounce : 0;
       t.armRrz = 0.85;
       t.armRrx = 0.45;
       t.elbowRry = 1.25;
       t.elbowRrz = 0.65;
       t.armLrz = -0.48;
       t.elbowLry = -0.95;
-      t.headRz = -hop * 0.08;
+      t.headRz = -hop * 0.09;
+      t.headRx = dip * 0.05;
       t.smileL = 0.85;
       t.smileR = 0.85;
       t.browL = 0.3;
-      t.earPerk = 0.45;
+      t.earPerk = 0.45 + bounce * 0.25;
       t.tailEnergy = 1.4;
     } else if (activeGesture === "orange_justice") {
-      const phase = g % 0.95 / 0.95;
+      const phase = g % 0.92 / 0.92;
       const e = phase < 0.5 ? easeInOut(phase * 2) : easeInOut((1 - phase) * 2);
       const beat = e * 2 - 1;
       const dip = 1 - Math.abs(beat);
-      t.hipY = -0.04 * dip * chibiScale;
+      t.hipY = -0.044 * dip * chibiScale;
+      t.hipX = beat * 0.024 * chibiScale;
+      t.hipRy = beat * 0.14;
+      t.hipRz = beat * 0.07;
       t.waistRx = 0.14 * dip;
       t.chestRx = 0.1 * dip;
-      t.kneeLrx = 0.42 * dip;
-      t.kneeRrx = 0.42 * dip;
-      t.thighLrx = -0.22 * dip;
-      t.thighRrx = -0.22 * dip;
+      t.chestRy = -beat * 0.14;
+      t.headRx = 0.06 * dip;
+      t.headRz = -beat * 0.08;
+      t.kneeLrx = 0.46 * dip;
+      t.kneeRrx = 0.46 * dip;
+      t.thighLrx = -0.24 * dip;
+      t.thighRrx = -0.24 * dip;
+      t.ankleLrx = -0.2 * dip;
+      t.ankleRrx = -0.2 * dip;
       t.armLrz = -0.35 - beat * 0.65;
       t.armLrx = 0.45 + Math.abs(beat) * 0.35;
       t.elbowLrz = -0.45 * beat;
@@ -1143,7 +1248,7 @@ var AgnesRigAnimator = class {
       t.elbowRrz = -0.45 * beat;
       t.smileL = 0.75;
       t.smileR = 0.75;
-      t.earPerk = 0.38;
+      t.earPerk = 0.38 + dip * 0.24;
       t.tailEnergy = 1.6;
     } else if (activeGesture === "happy_jump") {
       const jump = Math.abs(Math.sin(g * Math.PI * 2.8));
@@ -1558,9 +1663,11 @@ var AgnesRigAnimator = class {
     applyRot(this.thighL, c.thighLrx, 0, c.thighLrz);
     applyRot(this.kneeL, c.kneeLrx, 0, 0);
     applyRot(this.ankleL, c.ankleLrx, 0, 0);
+    applyRot(this.toeL, c.toeLrx, 0, 0);
     applyRot(this.thighR, c.thighRrx, 0, c.thighRrz);
     applyRot(this.kneeR, c.kneeRrx, 0, 0);
     applyRot(this.ankleR, c.ankleRrx, 0, 0);
+    applyRot(this.toeR, c.toeRrx, 0, 0);
     const earBase = c.earPerk * 0.28;
     const earSwing = Math.sin(elapsed * 2) * 0.05;
     const twitchL = this.earTwitchDouble || this.earTwitchSide > 0 ? earTwitch : 0;
