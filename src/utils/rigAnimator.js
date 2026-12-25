@@ -1243,8 +1243,9 @@ var AgnesRigAnimator = class {
       t.headRz = 0.1;
       t.tailEnergy = 1.05;
     } else if (activeGesture === "smug") {
-      t.smileL = 0.92;
+      t.smileL = 0.85;
       t.smileR = 0.22;
+      t.mouthOpen = 0;
       t.browL = 0.68;
       t.browR = -0.24;
       t.headRx = -0.07;
@@ -1274,11 +1275,11 @@ var AgnesRigAnimator = class {
       t.smileL = 0.72;
       t.smileR = 0.72;
     } else if (activeGesture === "surprised") {
-      t.mouthOpen = 0.58;
-      t.smileL = -0.12;
-      t.smileR = -0.12;
-      t.browL = 0.82;
-      t.browR = 0.82;
+      t.mouthOpen = 0.38;
+      t.smileL = 0;
+      t.smileR = 0;
+      t.browL = 0.85;
+      t.browR = 0.85;
       t.eyeWide = 0.85;
       t.headRx = -0.08;
       t.earPerk = 0.85;
@@ -1287,18 +1288,23 @@ var AgnesRigAnimator = class {
       t.armRrz = 0.82;
       t.elbowRry = 0.65;
     } else if (activeGesture === "angry") {
-      t.browL = -0.75;
-      t.browR = -0.75;
-      t.smileL = -0.35;
-      t.smileR = -0.35;
-      t.mouthOpen = 0.25;
+      t.browL = -0.9;
+      t.browR = -0.9;
+      t.smileL = -0.25;
+      t.smileR = -0.25;
+      t.mouthOpen = 0.14;
+      t.eyeCloseL = 0.22;
+      t.eyeCloseR = 0.22;
       t.headRx = 0.06;
-      t.earPerk = -0.4;
+      t.earPerk = -0.45;
     } else if (activeGesture === "sad") {
-      t.browL = 0.45;
-      t.browR = 0.45;
-      t.smileL = -0.65;
-      t.smileR = -0.65;
+      t.browL = 0.85;
+      t.browR = 0.85;
+      t.smileL = -0.45;
+      t.smileR = -0.45;
+      t.mouthOpen = 0;
+      t.eyeCloseL = 0.28;
+      t.eyeCloseR = 0.28;
       t.headRx = 0.14;
       t.earPerk = -0.65;
       t.tailEnergy = 0.15;
@@ -1632,11 +1638,13 @@ var AgnesRigAnimator = class {
     for (let i = 0; i < this.mouthUpCenter.length; i++) {
       applyOffset(this.mouthUpCenter[i], 0, 14e-4 * c.mouthOpen + 8e-4 * avgSmile, 0);
     }
+    const cornerScaleL = c.smileL >= 0 ? c.smileL : c.smileL * (1 - Math.min(1, c.mouthOpen * 1.5));
+    const cornerScaleR = c.smileR >= 0 ? c.smileR : c.smileR * (1 - Math.min(1, c.mouthOpen * 1.5));
     for (let i = 0; i < this.mouthCornerL.length; i++) {
-      applyOffset(this.mouthCornerL[i], 2e-3 * c.smileL, 32e-4 * c.smileL, -8e-4 * Math.max(0, c.smileL));
+      applyOffset(this.mouthCornerL[i], 2e-3 * cornerScaleL, 32e-4 * cornerScaleL, -8e-4 * Math.max(0, c.smileL));
     }
     for (let i = 0; i < this.mouthCornerR.length; i++) {
-      applyOffset(this.mouthCornerR[i], -2e-3 * c.smileR, 32e-4 * c.smileR, -8e-4 * Math.max(0, c.smileR));
+      applyOffset(this.mouthCornerR[i], -2e-3 * cornerScaleR, 32e-4 * cornerScaleR, -8e-4 * Math.max(0, c.smileR));
     }
     if (this.cheekL) applyOffset(this.cheekL, 0, 12e-4 * Math.max(avgSmile, safeHappy), 0);
     if (this.cheekR) applyOffset(this.cheekR, 0, 12e-4 * Math.max(avgSmile, safeHappy), 0);
