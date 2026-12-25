@@ -83,6 +83,87 @@ function checkRateLimit(ip) {
   };
 }
 
+function buildSimulatedResponse(messages) {
+  const last = messages[messages.length - 1] || {};
+  if (last.role === "tool") {
+    let parsed = {};
+    try {
+      parsed = JSON.parse(last.content || "{}");
+    } catch {}
+    const msg =
+      parsed.mensaje ||
+      (parsed.url_segura
+        ? `Listo, asistente de pruebas. Abrí una consulta segura hacia ${parsed.consulta || "el tema"} en el panel derecho.`
+        : parsed.lineas
+        ? `Análisis listo: detecté ${parsed.lineas} líneas y ${parsed.caracteres} caracteres. Código limpio, directo y sin cuellos de botella evidentes.`
+        : "Experimento registrado en el sandbox del laboratorio.");
+    return { role: "assistant", content: msg };
+  }
+
+  const userText = String(last.content || "").trim();
+  const lower = userText.toLowerCase();
+
+  if (/(nota|checklist|apunte|recordatorio)/i.test(lower)) {
+    return {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `sim_note_${Date.now()}`,
+          type: "function",
+          function: {
+            name: "crear_nota_laboratorio",
+            arguments: JSON.stringify({
+              titulo: "Checklist React + Vite + Three.js",
+              contenido: "1. Visor 3D optimizado\n2. Lip-sync y expresiones\n3. Serverless con fallback seguro",
+            }),
+          },
+        },
+      ],
+    };
+  }
+
+  if (/(código|codigo|analiza|def |function |import |const )/i.test(lower)) {
+    return {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `sim_code_${Date.now()}`,
+          type: "function",
+          function: {
+            name: "analizar_codigo_o_texto",
+            arguments: JSON.stringify({ texto: userText }),
+          },
+        },
+      ],
+    };
+  }
+
+  if (/(busca|simula|qué es|que es|vercel|serverless)/i.test(lower)) {
+    return {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `sim_search_${Date.now()}`,
+          type: "function",
+          function: {
+            name: "simular_navegacion",
+            arguments: JSON.stringify({ consulta: userText.replace(/simula una búsqueda sobre/i, "").trim() || "Vercel Serverless" }),
+          },
+        },
+      ],
+    };
+  }
+
+  return {
+    role: "assistant",
+    content:
+      "¡Ajá, asistente de pruebas! Estoy operando en modo laboratorio local (sin llave externa), pero mi visor 3D, el lip-sync y las herramientas del sandbox funcionan al cien por ciento. Pídeme crear una nota, analizar código o probar mis bailes en el panel.",
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Método no permitido. Usa POST." });
@@ -99,16 +180,17 @@ export default async function handler(req, res) {
     });
   }
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({
-      error: "OPENROUTER_API_KEY no configurada en las variables de entorno del servidor.",
-    });
-  }
-
   const { messages } = req.body || {};
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "El campo 'messages' es obligatorio." });
+  }
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) {
+    return res.status(200).json({
+      message: buildSimulatedResponse(messages),
+      simulated: true,
+    });
   }
 
   const sanitizedMessages = [

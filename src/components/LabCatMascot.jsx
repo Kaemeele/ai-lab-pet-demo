@@ -9,30 +9,61 @@ import {
 } from "../utils/rigAnimator.js";
 
 const MODELS = [
-  { id: "race", label: "Agnes Race", url: "/models/agnes_race.glb", isChibi: false },
-  { id: "chibi", label: "Chibi Race", url: "/models/agnes_chibi_race.glb", isChibi: true },
+  { id: "race", label: "Agnes Race", url: "/models/agnes_race.glb", isChibi: false, hasGlasses: false },
+  { id: "chibi", label: "Chibi Race", url: "/models/agnes_chibi_race.glb", isChibi: true, hasGlasses: false },
 ];
 
-const DEMO_DANCES = [
-  "dance_umapyoi",
-  "six_seven",
-  "floss_fortnite",
-  "default_dance_fortnite",
-  "take_the_l_fortnite",
-  "orange_justice",
+const EXPRESSIONS = [
+  { id: "smile", label: "Sonrisa" },
+  { id: "smug", label: "Confiada" },
+  { id: "surprised", label: "Sorpresa" },
+  { id: "angry", label: "Enojada" },
+  { id: "sad", label: "Triste" },
 ];
 
-export default function LabCatMascot({ state = "idle", onPoke }) {
+const GESTURES = [
+  { id: "saludo_paddock", label: "Saludo" },
+  { id: "manos_en_cintura", label: "Cintura" },
+  { id: "risa_cientifica", label: "Risa" },
+  { id: "pensativa", label: "Pensativa" },
+  { id: "estiramiento", label: "Estirar" },
+];
+
+const DANCES = [
+  { id: "dance_umapyoi", label: "Umapyoi" },
+  { id: "six_seven", label: "Six Seven" },
+  { id: "floss_fortnite", label: "Floss" },
+  { id: "default_dance_fortnite", label: "Default" },
+  { id: "take_the_l_fortnite", label: "Take the L" },
+  { id: "orange_justice", label: "Orange" },
+  { id: "happy_jump", label: "Salto" },
+];
+
+export default function LabCatMascot({ state = "idle", expression = "none", onPoke }) {
   const containerRef = useRef(null);
   const rigRef = useRef(null);
+  const controlsRef = useRef(null);
+  const cameraRef = useRef(null);
+  const frameFnRef = useRef(null);
   const stateRef = useRef("idle");
-  const danceIdxRef = useRef(0);
+  const exprRef = useRef("none");
+
   const [activeModel, setActiveModel] = useState(MODELS[0]);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [loadingModel, setLoadingModel] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState("expresiones");
 
   useEffect(() => {
     stateRef.current = state === "excited" ? "alert" : state;
   }, [state]);
+
+  useEffect(() => {
+    exprRef.current = expression || "none";
+    if (expression && expression !== "none") {
+      rigRef.current?.triggerReaction(expression);
+    }
+  }, [expression]);
 
   useEffect(() => {
     const stage = containerRef.current;
@@ -44,6 +75,7 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 80);
     camera.position.set(0, 1.45, 2.8);
+    cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -52,6 +84,8 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     stage.innerHTML = "";
     stage.appendChild(renderer.domElement);
 
@@ -63,25 +97,66 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
     controls.maxDistance = 5.4;
     controls.minPolarAngle = Math.PI * 0.22;
     controls.maxPolarAngle = Math.PI * 0.56;
+    controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xfff6f0, 0.95));
-    scene.add(new THREE.HemisphereLight(0xfff8f2, 0xc8b8c4, 1.15));
+    // Iluminación de 3 puntos + sombra suave en piso
+    scene.add(new THREE.AmbientLight(0xfff6f0, 0.55));
+    scene.add(new THREE.HemisphereLight(0xfff8f2, 0x1c1926, 0.75));
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
-    keyLight.position.set(0.9, 2.2, 3.6);
+    // 1. Key Light (principal con sombra)
+    const keyLight = new THREE.DirectionalLight(0xfff8f4, 1.35);
+    keyLight.position.set(1.6, 3.4, 3.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLeft = new THREE.PointLight(0xe63946, 2.6, 10);
-    rimLeft.position.set(-2.0, 1.85, -1.5);
+    // 2. Fill Light (relleno suave lado opuesto)
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.55);
+    fillLight.position.set(-2.4, 1.5, 2.0);
+    scene.add(fillLight);
+
+    // 3. Rim Lights (contraluz carmesí y naranja)
+    const rimLeft = new THREE.PointLight(0xe63946, 3.0, 10);
+    rimLeft.position.set(-1.9, 1.9, -1.6);
     scene.add(rimLeft);
 
-    const rimRight = new THREE.PointLight(0xff7a00, 2.0, 10);
-    rimRight.position.set(2.0, 1.75, -1.2);
+    const rimRight = new THREE.PointLight(0xff7a00, 2.4, 10);
+    rimRight.position.set(1.9, 1.75, -1.4);
     scene.add(rimRight);
+
+    // Piso receptor de sombra suave
+    const shadowFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(1.6, 48),
+      new THREE.ShadowMaterial({ opacity: 0.36 })
+    );
+    shadowFloor.rotation.x = -Math.PI / 2;
+    shadowFloor.position.y = 0.001;
+    shadowFloor.receiveShadow = true;
+    scene.add(shadowFloor);
 
     let currentModel = null;
     let disposed = false;
     setLoadingModel(true);
+    setLoadProgress(0);
+
+    const frameModel = (model, isChibi) => {
+      if (!model) return;
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const h = Math.max(size.y, 0.5);
+      const focus = resolveHeadFocusTarget(model, isChibi);
+      const targetY = isChibi
+        ? Math.max(focus.y, box.min.y + h * 0.75)
+        : Math.max(focus.y, box.min.y + h * 0.84);
+      controls.target.set(focus.x, targetY, focus.z);
+      const dist = isChibi ? Math.max(1.15, h * 1.25) : Math.max(2.55, h * 1.44);
+      camera.position.set(focus.x, targetY + h * 0.02, dist);
+      controls.update();
+    };
 
     const loader = new GLTFLoader();
     loader.load(
@@ -105,28 +180,29 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
         model.position.set(-center.x, -box.min.y, -center.z);
         model.updateMatrixWorld(true);
 
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+          }
+        });
+
         prepareAvatarMaterials(model, activeModel.isChibi);
         const rig = new AgnesRigAnimator(model, activeModel.isChibi);
         rigRef.current = rig;
         currentModel = model;
         scene.add(model);
 
-        const finalBox = new THREE.Box3().setFromObject(model);
-        const finalSize = new THREE.Vector3();
-        finalBox.getSize(finalSize);
-        const h = Math.max(finalSize.y, 0.5);
-        const focus = resolveHeadFocusTarget(model, activeModel.isChibi);
-        const targetY = activeModel.isChibi
-          ? Math.max(focus.y, finalBox.min.y + h * 0.75)
-          : Math.max(focus.y, finalBox.min.y + h * 0.84);
-        controls.target.set(focus.x, targetY, focus.z);
-        const dist = activeModel.isChibi ? Math.max(1.15, h * 1.25) : Math.max(2.55, h * 1.44);
-        camera.position.set(focus.x, targetY + h * 0.02, dist);
-        controls.update();
-
+        frameFnRef.current = () => frameModel(model, activeModel.isChibi);
+        frameFnRef.current();
+        setLoadProgress(100);
         setLoadingModel(false);
       },
-      undefined,
+      (xhr) => {
+        if (disposed) return;
+        if (xhr.total > 0) {
+          setLoadProgress(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
+        }
+      },
       () => {
         if (!disposed) setLoadingModel(false);
       }
@@ -149,7 +225,7 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
       const dt = clock.getDelta();
       const elapsed = clock.elapsedTime;
       if (rigRef.current) {
-        rigRef.current.update(dt, elapsed, stateRef.current, "none");
+        rigRef.current.update(dt, elapsed, stateRef.current, exprRef.current);
       }
       controls.update();
       renderer.render(scene, camera);
@@ -165,61 +241,63 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
         scene.remove(currentModel);
       }
       rigRef.current = null;
+      frameFnRef.current = null;
       renderer.dispose();
     };
   }, [activeModel]);
 
-  const handleStageClick = () => {
-    rigRef.current?.triggerReaction();
-    onPoke?.();
-  };
-
-  const handleCycleDance = () => {
-    const dance = DEMO_DANCES[danceIdxRef.current % DEMO_DANCES.length];
-    danceIdxRef.current += 1;
-    rigRef.current?.triggerDance(dance);
-  };
+  const gestureItems = activeModel.hasGlasses
+    ? [{ id: "ajustar_lentes", label: "Monóculo" }, ...GESTURES]
+    : GESTURES;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
-      <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
-        {MODELS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            className="btn-ghost"
-            style={{
-              fontSize: 11,
-              padding: "4px 10px",
-              borderColor: activeModel.id === m.id ? "#f97316" : undefined,
-              color: activeModel.id === m.id ? "#f97316" : undefined,
-            }}
-            onClick={() => setActiveModel(m)}
-          >
-            {m.label}
-          </button>
-        ))}
+      {/* Selector de modelo + Reset */}
+      <div style={{ display: "flex", gap: 6, justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          {MODELS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="btn-ghost"
+              style={{
+                fontSize: 11,
+                padding: "4px 10px",
+                borderColor: activeModel.id === m.id ? "#f97316" : undefined,
+                color: activeModel.id === m.id ? "#f97316" : undefined,
+              }}
+              onClick={() => setActiveModel(m)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           className="btn-ghost"
-          style={{ fontSize: 11, padding: "4px 10px" }}
-          onClick={handleCycleDance}
+          style={{ fontSize: 11, padding: "4px 9px" }}
+          onClick={() => frameFnRef.current?.()}
+          title="Restablecer cámara"
         >
-          💃 Bailar
+          🎯 Reset
         </button>
       </div>
 
+      {/* Canvas 3D */}
       <div
-        onClick={handleStageClick}
+        onClick={() => {
+          rigRef.current?.triggerReaction();
+          onPoke?.();
+        }}
         style={{
           position: "relative",
           width: "100%",
-          height: 330,
+          height: 320,
           borderRadius: 16,
           overflow: "hidden",
           background:
-            "radial-gradient(circle at 50% 45%, rgba(230,57,70,0.16), rgba(11,12,16,0.92))",
-          border: "1px solid rgba(255,255,255,0.08)",
+            "radial-gradient(circle at 50% 42%, rgba(230,57,70,0.22) 0%, rgba(20,24,36,0.75) 55%, rgba(8,8,12,0.96) 100%)",
+          border: "1px solid rgba(255,255,255,0.09)",
           cursor: "grab",
         }}
       >
@@ -230,14 +308,100 @@ export default function LabCatMascot({ state = "idle", onPoke }) {
               position: "absolute",
               inset: 0,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
+              gap: 6,
+              background: "rgba(8,8,12,0.55)",
+              backdropFilter: "blur(6px)",
               fontSize: 12,
-              color: "#94a3b8",
+              color: "#f8fafc",
               pointerEvents: "none",
             }}
           >
-            Cargando modelo 3D...
+            <span>Cargando modelo 3D... {loadProgress}%</span>
+            <div style={{ width: 120, height: 4, borderRadius: 4, background: "rgba(255,255,255,0.12)" }}>
+              <div
+                style={{
+                  width: `${loadProgress}%`,
+                  height: "100%",
+                  borderRadius: 4,
+                  background: "linear-gradient(90deg, #dc2626, #f97316)",
+                  transition: "width 0.15s ease",
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Panel Glassmorphism colapsable con pestañas */}
+      <div className="glass-controls">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 4 }}>
+            {[
+              { id: "expresiones", label: "Expresiones" },
+              { id: "gestos", label: "Gestos" },
+              { id: "bailes", label: "Bailes" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`tab-pill ${activeTab === tab.id ? "is-active" : ""}`}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setPanelOpen(true);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ fontSize: 11, padding: "2px 7px" }}
+            onClick={() => setPanelOpen((v) => !v)}
+          >
+            {panelOpen ? "▾" : "▸"}
+          </button>
+        </div>
+
+        {panelOpen && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
+            {activeTab === "expresiones" &&
+              EXPRESSIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip-mini"
+                  onClick={() => rigRef.current?.triggerReaction(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            {activeTab === "gestos" &&
+              gestureItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip-mini"
+                  onClick={() => rigRef.current?.triggerReaction(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            {activeTab === "bailes" &&
+              DANCES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip-mini"
+                  onClick={() => rigRef.current?.triggerDance(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
           </div>
         )}
       </div>

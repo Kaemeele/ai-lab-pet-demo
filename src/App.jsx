@@ -12,6 +12,7 @@ const QUICK_PROMPTS = [
 
 export default function App() {
   const [petState, setPetState] = useState("idle");
+  const [petExpression, setPetExpression] = useState("none");
   const [muted, setMuted] = useState(false);
   const [input, setInput] = useState("");
   const [codeInput, setCodeInput] = useState("");
@@ -143,10 +144,19 @@ export default function App() {
       }
 
       setMessages((prev) => [...prev, { role: "assistant", content: finalReply }]);
+      const expr = /[!?¡¿]/.test(finalReply)
+        ? "surprised"
+        : /jaja|listo|perfecto|limpio/i.test(finalReply)
+        ? "smile"
+        : "smug";
+      setPetExpression(expr);
       speakText(finalReply, {
         muted,
         onStart: () => setPetState("talking"),
-        onEnd: () => setPetState("idle"),
+        onEnd: () => {
+          setPetState("idle");
+          setPetExpression("none");
+        },
       });
     } catch (err) {
       setMessages((prev) => [
@@ -164,17 +174,60 @@ export default function App() {
     setTimeout(() => setPetState((curr) => (curr === "excited" ? "idle" : curr)), 1600);
   };
 
-  return (
-    <div className="hud-grid">
-      {/* Panel Izquierdo: Mascota HUD */}
-      <aside className="hud-panel">
-        <div className="hud-header">
-          <span>🧬 Tachyon-Neko HUD</span>
-          <span className="state-badge">{petState.toUpperCase()}</span>
-        </div>
+  const runVoiceDemoChip = (text, expr) => {
+    stopSpeaking();
+    setMessages((prev) => [...prev, { role: "assistant", content: text }]);
+    setPetExpression(expr);
+    setPetState("talking");
+    if (muted) {
+      setTimeout(() => {
+        setPetState("idle");
+        setPetExpression("none");
+      }, 2400);
+      return;
+    }
+    speakText(text, {
+      muted: false,
+      onStart: () => setPetState("talking"),
+      onEnd: () => {
+        setPetState("idle");
+        setPetExpression("none");
+      },
+    });
+  };
 
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 16 }}>
-          <LabCatMascot state={petState} onPoke={handlePoke} />
+  return (
+    <>
+      <header className="top-nav">
+        <div className="top-nav__brand">
+          <span className="dot-live" />
+          <strong>NekoLab AI · Agnes Tachyon 3D</strong>
+        </div>
+        <div className="top-nav__badges">
+          <span className="stack-pill">React</span>
+          <span className="stack-pill">Three.js</span>
+          <span className="stack-pill">Kotlin</span>
+          <span className="stack-pill">FastAPI</span>
+          <a
+            href="https://github.com/Kaemeele"
+            target="_blank"
+            rel="noreferrer"
+            className="github-link"
+          >
+            GitHub @Kaemeele ↗
+          </a>
+        </div>
+      </header>
+      <div className="hud-grid">
+        {/* Panel Izquierdo: Mascota HUD */}
+        <aside className="hud-panel">
+          <div className="hud-header">
+            <span>🧬 Tachyon-Neko HUD</span>
+            <span className="state-badge">{petState.toUpperCase()}</span>
+          </div>
+
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 14, gap: 10 }}>
+            <LabCatMascot state={petState} expression={petExpression} onPoke={handlePoke} />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", gap: 8 }}>
@@ -243,6 +296,33 @@ export default function App() {
               {q}
             </button>
           ))}
+          <button
+            type="button"
+            className="chip-mini"
+            onClick={() =>
+              runVoiceDemoChip("¡Qué tal! El laboratorio está listo y mis sistemas corren al cien por ciento.", "smile")
+            }
+          >
+            😊 Demo Lip-Sync (Smile)
+          </button>
+          <button
+            type="button"
+            className="chip-mini"
+            onClick={() =>
+              runVoiceDemoChip("Por supuesto que el cálculo da exacto, soy Agnes Tachyon.", "smug")
+            }
+          >
+            😏 Demo Lip-Sync (Smug)
+          </button>
+          <button
+            type="button"
+            className="chip-mini"
+            onClick={() =>
+              runVoiceDemoChip("¡Vaya! Ese resultado superó todas las métricas esperadas.", "surprised")
+            }
+          >
+            😮 Demo Lip-Sync (Sorpresa)
+          </button>
         </div>
 
         {showCodeBox && (
@@ -390,5 +470,6 @@ export default function App() {
         </div>
       </aside>
     </div>
+    </>
   );
 }
