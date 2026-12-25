@@ -443,6 +443,8 @@ var AgnesRigAnimator = class {
   lowerEyelidsR;
   browL;
   browR;
+  browSegsL;
+  browSegsR;
   mouthBottomCenter;
   mouthBottomSide;
   mouthUpCenter;
@@ -575,11 +577,13 @@ var AgnesRigAnimator = class {
     this.lowerEyelidsR = this.isChibiRig ? [] : findMany(/^Eye_bottom_\d+_R(_\d+)?$/i);
     this.browL = this.isChibiRig ? null : findOne(/^Eyebrow_offset_L(_\d+)?$/i);
     this.browR = this.isChibiRig ? null : findOne(/^Eyebrow_offset_R(_\d+)?$/i);
+    this.browSegsL = this.isChibiRig ? [] : findMany(/^Eyebrow_0[1-4]_L(_\d+)?$/i);
+    this.browSegsR = this.isChibiRig ? [] : findMany(/^Eyebrow_0[1-4]_R(_\d+)?$/i);
     this.mouthBottomCenter = this.isChibiRig ? [] : findMany(/^(Mouth_bottom_01_[CLR]|Tooth_bottom(_[LR])?)(_\d+)?$/i);
     this.mouthBottomSide = this.isChibiRig ? [] : findMany(/^Mouth_bottom_02_[LR](_\d+)?$/i);
     this.mouthUpCenter = this.isChibiRig ? [] : findMany(/^Mouth_up_01_[CLR](_\d+)?$/i);
-    this.mouthCornerL = this.isChibiRig ? [] : findMany(/^(Mouth_middle_L|Mouth_up_03_L|Mouth_bottom_03_L)(_\d+)?$/i);
-    this.mouthCornerR = this.isChibiRig ? [] : findMany(/^(Mouth_middle_R|Mouth_up_03_R|Mouth_bottom_03_R)(_\d+)?$/i);
+    this.mouthCornerL = this.isChibiRig ? [] : findMany(/^(Mouth_L|Mouth_middle_L|Mouth_up_03_L|Mouth_bottom_03_L)(_\d+)?$/i);
+    this.mouthCornerR = this.isChibiRig ? [] : findMany(/^(Mouth_R|Mouth_middle_R|Mouth_up_03_R|Mouth_bottom_03_R)(_\d+)?$/i);
     this.cheekL = this.isChibiRig ? null : findOne(/^Cheek_L(_\d+)?$/i);
     this.cheekR = this.isChibiRig ? null : findOne(/^Cheek_R(_\d+)?$/i);
     this.hasBones = Boolean(this.head || this.chest || this.armL || this.armR);
@@ -1621,30 +1625,44 @@ var AgnesRigAnimator = class {
       }
     }
     if (this.browL) {
-      applyOffset(this.browL, 0, 35e-4 * c.browL, 0);
-      applyRot(this.browL, 0, 0, 0.04 * c.browL);
+      applyOffset(this.browL, 0, 42e-4 * c.browL, 0);
+      applyRot(this.browL, 0, 0, 0.06 * c.browL);
     }
     if (this.browR) {
-      applyOffset(this.browR, 0, 35e-4 * c.browR, 0);
-      applyRot(this.browR, 0, 0, -0.04 * c.browR);
+      applyOffset(this.browR, 0, 42e-4 * c.browR, 0);
+      applyRot(this.browR, 0, 0, -0.06 * c.browR);
     }
-    const jawDrop = -72e-4 * c.mouthOpen;
+    for (let i = 0; i < this.browSegsL.length; i++) {
+      const factor = 1 - i * 0.18;
+      applyOffset(this.browSegsL[i], 0, 22e-4 * c.browL * factor, 0);
+      applyRot(this.browSegsL[i], 0, 0, 0.09 * c.browL * factor);
+    }
+    for (let i = 0; i < this.browSegsR.length; i++) {
+      const factor = 1 - i * 0.18;
+      applyOffset(this.browSegsR[i], 0, 22e-4 * c.browR * factor, 0);
+      applyRot(this.browSegsR[i], 0, 0, -0.09 * c.browR * factor);
+    }
+    const jawDrop = -56e-4 * c.mouthOpen;
     for (let i = 0; i < this.mouthBottomCenter.length; i++) {
-      applyOffset(this.mouthBottomCenter[i], 0, jawDrop, -12e-4 * c.mouthOpen);
+      applyOffset(this.mouthBottomCenter[i], 0, jawDrop, -8e-4 * c.mouthOpen);
     }
     for (let i = 0; i < this.mouthBottomSide.length; i++) {
-      applyOffset(this.mouthBottomSide[i], 0, jawDrop * 0.55 + 12e-4 * avgSmile, 0);
+      applyOffset(this.mouthBottomSide[i], 0, jawDrop * 0.5 + 12e-4 * avgSmile, 0);
     }
     for (let i = 0; i < this.mouthUpCenter.length; i++) {
-      applyOffset(this.mouthUpCenter[i], 0, 14e-4 * c.mouthOpen + 8e-4 * avgSmile, 0);
+      applyOffset(this.mouthUpCenter[i], 0, 12e-4 * c.mouthOpen + 8e-4 * avgSmile, 0);
     }
-    const cornerScaleL = c.smileL >= 0 ? c.smileL : c.smileL * (1 - Math.min(1, c.mouthOpen * 1.5));
-    const cornerScaleR = c.smileR >= 0 ? c.smileR : c.smileR * (1 - Math.min(1, c.mouthOpen * 1.5));
+    const cornerScaleL = c.smileL >= 0 ? c.smileL : Math.max(-0.45, c.smileL) * (1 - Math.min(1, c.mouthOpen * 1.6));
+    const cornerScaleR = c.smileR >= 0 ? c.smileR : Math.max(-0.45, c.smileR) * (1 - Math.min(1, c.mouthOpen * 1.6));
     for (let i = 0; i < this.mouthCornerL.length; i++) {
-      applyOffset(this.mouthCornerL[i], 2e-3 * cornerScaleL, 32e-4 * cornerScaleL, -8e-4 * Math.max(0, c.smileL));
+      const isBottomCorner = /bottom/i.test(this.mouthCornerL[i].bone.name);
+      const yMul = isBottomCorner && cornerScaleL < 0 ? 0.35 : 1;
+      applyOffset(this.mouthCornerL[i], 18e-4 * cornerScaleL, 3e-3 * cornerScaleL * yMul, -6e-4 * Math.max(0, c.smileL));
     }
     for (let i = 0; i < this.mouthCornerR.length; i++) {
-      applyOffset(this.mouthCornerR[i], -2e-3 * cornerScaleR, 32e-4 * cornerScaleR, -8e-4 * Math.max(0, c.smileR));
+      const isBottomCorner = /bottom/i.test(this.mouthCornerR[i].bone.name);
+      const yMul = isBottomCorner && cornerScaleR < 0 ? 0.35 : 1;
+      applyOffset(this.mouthCornerR[i], -18e-4 * cornerScaleR, 3e-3 * cornerScaleR * yMul, -6e-4 * Math.max(0, c.smileR));
     }
     if (this.cheekL) applyOffset(this.cheekL, 0, 12e-4 * Math.max(avgSmile, safeHappy), 0);
     if (this.cheekR) applyOffset(this.cheekR, 0, 12e-4 * Math.max(avgSmile, safeHappy), 0);
