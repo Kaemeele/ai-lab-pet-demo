@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   AgnesRigAnimator,
   prepareAvatarMaterials,
+  registerSpecularGlossinessPlugin,
   resolveHeadFocusTarget,
 } from "../utils/rigAnimator.js";
 
@@ -150,15 +151,16 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
       const h = Math.max(size.y, 0.5);
       const focus = resolveHeadFocusTarget(model, isChibi);
       const targetY = isChibi
-        ? Math.max(focus.y, box.min.y + h * 0.75)
+        ? box.min.y + h * 0.6
         : Math.max(focus.y, box.min.y + h * 0.84);
       controls.target.set(focus.x, targetY, focus.z);
-      const dist = isChibi ? Math.max(1.15, h * 1.25) : Math.max(2.55, h * 1.44);
-      camera.position.set(focus.x, targetY + h * 0.02, dist);
+      const dist = isChibi ? Math.max(2.1, h * 1.9) : Math.max(2.55, h * 1.44);
+      camera.position.set(focus.x, targetY + (isChibi ? 0.08 : h * 0.02), dist);
       controls.update();
     };
 
     const loader = new GLTFLoader();
+    registerSpecularGlossinessPlugin(loader);
     loader.load(
       activeModel.url,
       (gltf) => {
@@ -183,6 +185,12 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
         model.traverse((obj) => {
           if (obj.isMesh) {
             obj.castShadow = true;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (!m) continue;
+              if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+              m.needsUpdate = true;
+            }
           }
         });
 
