@@ -40,7 +40,7 @@ const DANCES = [
   { id: "happy_jump", label: "Salto" },
 ];
 
-export default function LabCatMascot({ state = "idle", expression = "none", onPoke }) {
+export default function LabCatMascot({ state = "idle", expression = "none", onPoke, onAnimationStart }) {
   const containerRef = useRef(null);
   const rigRef = useRef(null);
   const controlsRef = useRef(null);
@@ -56,7 +56,14 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
   const [activeTab, setActiveTab] = useState("expresiones");
 
   useEffect(() => {
-    stateRef.current = state === "excited" ? "alert" : state;
+    stateRef.current =
+      state === "excited"
+        ? "alert"
+        : state === "speaking"
+        ? "talking"
+        : state === "animating"
+        ? "idle"
+        : state;
   }, [state]);
 
   useEffect(() => {
@@ -383,7 +390,10 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
                   key={item.id}
                   type="button"
                   className="chip-mini"
-                  onClick={() => rigRef.current?.triggerReaction(item.id)}
+                  onClick={() => {
+                    rigRef.current?.triggerReaction(item.id);
+                    onAnimationStart?.(2800);
+                  }}
                 >
                   {item.label}
                 </button>
@@ -394,7 +404,10 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
                   key={item.id}
                   type="button"
                   className="chip-mini"
-                  onClick={() => rigRef.current?.triggerReaction(item.id)}
+                  onClick={() => {
+                    rigRef.current?.triggerReaction(item.id);
+                    onAnimationStart?.(4000);
+                  }}
                 >
                   {item.label}
                 </button>
@@ -405,7 +418,10 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
                   key={item.id}
                   type="button"
                   className="chip-mini"
-                  onClick={() => rigRef.current?.triggerDance(item.id)}
+                  onClick={() => {
+                    rigRef.current?.triggerDance(item.id);
+                    onAnimationStart?.(5400);
+                  }}
                 >
                   {item.label}
                 </button>

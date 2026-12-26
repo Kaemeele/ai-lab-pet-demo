@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import LabCatMascot from "./components/LabCatMascot.jsx";
+import ChatMarkdown from "./components/ChatMarkdown.jsx";
 import { speakText, stopSpeaking } from "./utils/voice.js";
 
 const NOTES_STORAGE_KEY = "tachyon_neko_notes_v1";
@@ -36,6 +37,50 @@ export default function App() {
   });
   const [analysisLog, setAnalysisLog] = useState(null);
   const [searchPreviews, setSearchPreviews] = useState([]);
+  const [copiedTarget, setCopiedTarget] = useState(null);
+  const animTimerRef = useRef(null);
+
+  const clearAnimTimer = () => {
+    if (animTimerRef.current) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+  };
+
+  const triggerAnimating = (durationMs = 2400) => {
+    clearAnimTimer();
+    setPetState("animating");
+    animTimerRef.current = setTimeout(() => {
+      setPetState((curr) => (curr === "animating" ? "idle" : curr));
+      animTimerRef.current = null;
+    }, durationMs);
+  };
+
+  const copyToClipboard = async (text, target) => {
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const el = document.createElement("textarea");
+        el.value = text;
+        el.style.position = "fixed";
+        el.style.opacity = "0";
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand("copy");
+        document.body.removeChild(el);
+      }
+      setCopiedTarget(target);
+      setTimeout(() => {
+        setCopiedTarget((curr) => (curr === target ? null : curr));
+      }, 1500);
+    } catch {
+      // Ignorar si el navegador bloquea el portapapeles
+    }
+  };
+
+  useEffect(() => () => clearAnimTimer(), []);
 
   useEffect(() => {
     localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
@@ -90,6 +135,7 @@ export default function App() {
     setCodeInput("");
     setShowCodeBox(false);
     stopSpeaking();
+    clearAnimTimer();
 
     const nextHistory = [...messages, { role: "user", content: fullUserText }];
     setMessages(nextHistory);
@@ -152,7 +198,7 @@ export default function App() {
       setPetExpression(expr);
       speakText(finalReply, {
         muted,
-        onStart: () => setPetState("talking"),
+        onStart: () => setPetState("speaking"),
         onEnd: () => {
           setPetState("idle");
           setPetExpression("none");
@@ -170,15 +216,15 @@ export default function App() {
   };
 
   const handlePoke = () => {
-    setPetState("excited");
-    setTimeout(() => setPetState((curr) => (curr === "excited" ? "idle" : curr)), 1600);
+    triggerAnimating(1800);
   };
 
   const runVoiceDemoChip = (text, expr) => {
     stopSpeaking();
+    clearAnimTimer();
     setMessages((prev) => [...prev, { role: "assistant", content: text }]);
     setPetExpression(expr);
-    setPetState("talking");
+    setPetState("speaking");
     if (muted) {
       setTimeout(() => {
         setPetState("idle");
@@ -188,7 +234,7 @@ export default function App() {
     }
     speakText(text, {
       muted: false,
-      onStart: () => setPetState("talking"),
+      onStart: () => setPetState("speaking"),
       onEnd: () => {
         setPetState("idle");
         setPetExpression("none");
@@ -223,11 +269,16 @@ export default function App() {
         <aside className="hud-panel">
           <div className="hud-header">
             <span>🧬 Tachyon-Neko HUD</span>
-            <span className="state-badge">{petState.toUpperCase()}</span>
+            <span className={`state-badge is-${petState}`}>{petState.toUpperCase()}</span>
           </div>
 
           <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 14, gap: 10 }}>
-            <LabCatMascot state={petState} expression={petExpression} onPoke={handlePoke} />
+            <LabCatMascot
+              state={petState}
+              expression={petExpression}
+              onPoke={handlePoke}
+              onAnimationStart={triggerAnimating}
+            />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", gap: 8 }}>
@@ -273,8 +324,7 @@ export default function App() {
                 padding: "10px 14px",
                 borderRadius: 12,
                 fontSize: 13.5,
-                lineHeight: 1.48,
-                whiteSpace: "pre-wrap",
+                lineHeight: 1.5,
                 background:
                   m.role === "user"
                     ? "linear-gradient(135deg, rgba(220,38,38,0.28), rgba(249,115,22,0.2))"
@@ -285,14 +335,18 @@ export default function App() {
                     : "1px solid rgba(255, 255, 255, 0.08)",
               }}
             >
-              {m.content}
+              {m.role === "assistant" ? (
+                <ChatMarkdown content={m.content} />
+              ) : (
+                <div style={{ whiteSpace: "pre-wrap" }}>{m.content}</div>
+              )}
             </div>
           ))}
         </div>
 
-        <div style={{ padding: "8px 14px", display: "flex", flexWrap: "wrap", gap: 6, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="quick-prompts-bar">
           {QUICK_PROMPTS.map((q) => (
-            <button key={q} className="btn-ghost" style={{ fontSize: 11 }} onClick={() => sendMessage(q)} disabled={loading}>
+            <button key={q} className="quick-prompt-btn" onClick={() => sendMessage(q)} disabled={loading}>
               {q}
             </button>
           ))}
@@ -387,9 +441,30 @@ export default function App() {
 
         <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
           <section>
-            <h3 style={{ fontSize: 12, color: "var(--orange)", marginBottom: 8 }}>
-              📁 Notas Virtuales (localStorage)
-            </h3>
+            <div className="sandbox-section-header">
+              <h3 style={{ fontSize: 12, color: "var(--orange)" }}>
+                📁 Notas Virtuales (localStorage)
+              </h3>
+              {notes.length > 0 && (
+                <div className="sandbox-actions">
+                  <button
+                    type="button"
+                    className="btn-compact"
+                    onClick={() =>
+                      copyToClipboard(
+                        notes.map((n) => `[${n.fecha}] ${n.titulo}\n${n.contenido}`).join("\n\n"),
+                        "notes"
+                      )
+                    }
+                  >
+                    {copiedTarget === "notes" ? "✓ Copiado" : "📋 Copiar"}
+                  </button>
+                  <button type="button" className="btn-compact" onClick={() => setNotes([])}>
+                    🗑️ Limpiar
+                  </button>
+                </div>
+              )}
+            </div>
             {notes.length === 0 ? (
               <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
                 Aún no hay notas. Pídele a Tachyon-Neko que cree una.
@@ -420,9 +495,23 @@ export default function App() {
 
           {analysisLog && (
             <section>
-              <h3 style={{ fontSize: 12, color: "var(--crimson-bright)", marginBottom: 6 }}>
-                🔍 Último Análisis ({analysisLog.lineas} líneas · {analysisLog.caracteres} chars)
-              </h3>
+              <div className="sandbox-section-header">
+                <h3 style={{ fontSize: 12, color: "var(--crimson-bright)" }}>
+                  🔍 Último Análisis ({analysisLog.lineas} líneas · {analysisLog.caracteres} chars)
+                </h3>
+                <div className="sandbox-actions">
+                  <button
+                    type="button"
+                    className="btn-compact"
+                    onClick={() => copyToClipboard(analysisLog.extracto, "analysis")}
+                  >
+                    {copiedTarget === "analysis" ? "✓ Copiado" : "📋 Copiar"}
+                  </button>
+                  <button type="button" className="btn-compact" onClick={() => setAnalysisLog(null)}>
+                    🗑️ Limpiar
+                  </button>
+                </div>
+              </div>
               <pre
                 style={{
                   background: "#0a0a10",
