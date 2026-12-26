@@ -272,7 +272,7 @@ export default function App() {
             <span className={`state-badge is-${petState}`}>{petState.toUpperCase()}</span>
           </div>
 
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 14, gap: 10 }}>
+          <div className="hud-left-body">
             <LabCatMascot
               state={petState}
               expression={petExpression}
@@ -280,7 +280,7 @@ export default function App() {
               onAnimationStart={triggerAnimating}
             />
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="hud-left-footer">
             <div style={{ display: "flex", gap: 8 }}>
               <button
                 className="btn-ghost"
@@ -298,7 +298,7 @@ export default function App() {
               </button>
             </div>
 
-            <p style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.4 }}>
+            <p style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
               Demo pública segura: sin exposición de API keys ni código backend privado. Arrastra o haz clic en la mascota.
             </p>
           </div>

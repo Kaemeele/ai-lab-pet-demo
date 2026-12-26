@@ -43,7 +43,12 @@ var GESTURE_DURATIONS = {
   estiramiento: 4.4,
   dance_umapyoi: 6.5,
   dance_idol_sway: 6.8,
+  agnes_baila: 5.6,
   dance_victory: 5.4,
+  combat_guard: 3.6,
+  combat_attack: 2.8,
+  combat_dodge: 2.6,
+  combat_counter: 3.2,
   six_seven: 4.6,
   floss_fortnite: 5.2,
   default_dance_fortnite: 5.8,
@@ -246,7 +251,7 @@ function easeInOut(t) {
   return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
 }
 function isDanceGesture(name) {
-  return name === "dance_umapyoi" || name === "dance_idol_sway" || name === "dance_victory" || name === "six_seven" || name === "floss_fortnite" || name === "default_dance_fortnite" || name === "take_the_l_fortnite" || name === "orange_justice" || name === "happy_jump" || name === "wave_and_stretch";
+  return name === "dance_umapyoi" || name === "dance_idol_sway" || name === "agnes_baila" || name === "dance_victory" || name === "six_seven" || name === "floss_fortnite" || name === "default_dance_fortnite" || name === "take_the_l_fortnite" || name === "orange_justice" || name === "happy_jump" || name === "wave_and_stretch";
 }
 function registerSpecularGlossinessPlugin(loader) {
   loader.register((rawParser) => {
@@ -959,6 +964,103 @@ var AgnesRigAnimator = class {
       t.smileR = 0.62;
       t.earPerk = -0.18 * liftEnv;
       t.tailEnergy = 0.45;
+    } else if (activeGesture === "combat_guard") {
+      const breathe = Math.sin(g * 4.2);
+      t.hipY = -0.04 * chibiScale;
+      t.hipRy = -0.24;
+      t.chestRy = 0.16;
+      t.chestRx = 0.08 + breathe * 0.02;
+      t.headRy = 0.12;
+      t.headRx = 0.05;
+      t.thighLrx = -0.24;
+      t.kneeLrx = 0.34;
+      t.thighRrx = 0.18;
+      t.kneeRrx = 0.18;
+      t.armLrz = -drop + 0.72;
+      t.armLry = 0.56;
+      t.elbowLry = -1.42;
+      t.armRrz = drop - 0.64;
+      t.armRry = -0.44;
+      t.elbowRry = 1.32;
+      t.browL = -0.45;
+      t.browR = -0.45;
+      t.eyeGazeY = -0.1;
+      t.smileL = 0.08;
+      t.smileR = 0.08;
+      t.earPerk = 0.45;
+      t.tailEnergy = 1.2;
+    } else if (activeGesture === "combat_attack") {
+      const strike = easeInOutBell(progress);
+      t.hipY = -0.03 * strike * chibiScale;
+      t.hipRy = -0.32 * strike;
+      t.chestRy = 0.42 * strike;
+      t.chestRx = 0.14 * strike;
+      t.headRy = -0.14 * strike;
+      t.armRrz = drop - 0.95 * strike;
+      t.armRry = -0.82 * strike;
+      t.armRrx = -0.45 * strike;
+      t.elbowRry = 0.25;
+      t.armLrz = -drop + 0.48;
+      t.elbowLry = -1.15;
+      t.browL = -0.55;
+      t.browR = -0.55;
+      t.mouthOpen = 0.42 * strike;
+      t.earPerk = 0.55;
+      t.tailEnergy = 1.5;
+    } else if (activeGesture === "combat_dodge") {
+      const evade = easeInOutBell(progress);
+      t.hipX = -0.11 * evade * chibiScale;
+      t.hipY = -0.07 * evade * chibiScale;
+      t.hipRz = -0.18 * evade;
+      t.waistRz = 0.12 * evade;
+      t.chestRx = 0.16 * evade;
+      t.headRz = 0.14 * evade;
+      t.thighLrx = -0.32 * evade;
+      t.kneeLrx = 0.52 * evade;
+      t.thighRrx = -0.18 * evade;
+      t.kneeRrx = 0.38 * evade;
+      t.armLrz = -drop + 0.62 * evade;
+      t.elbowLry = -1.25;
+      t.armRrz = drop - 0.58 * evade;
+      t.elbowRry = 1.18;
+      t.eyeWide = 0.55 * evade;
+      t.earPerk = 0.6;
+      t.tailEnergy = 1.4;
+    } else if (activeGesture === "combat_counter") {
+      const phase = progress < 0.42 ? -easeInOut(progress / 0.42) * 0.6 : easeInOut((progress - 0.42) / 0.58);
+      t.hipY = -0.04 * Math.abs(phase) * chibiScale;
+      t.hipRy = 0.26 * phase;
+      t.chestRy = -0.38 * phase;
+      t.chestRx = 0.12 * Math.max(0, phase);
+      t.armLrz = -drop + 0.85 * Math.max(0, phase);
+      t.armLry = 0.68 * Math.max(0, phase);
+      t.elbowLry = phase < 0 ? -1.45 : -0.35;
+      t.armRrz = drop - 0.55;
+      t.elbowRry = 1.2;
+      t.browL = -0.5;
+      t.browR = -0.5;
+      t.smileL = 0.22;
+      t.smileR = 0.48;
+      t.earPerk = 0.5;
+      t.tailEnergy = 1.45;
+    } else if (activeGesture === "agnes_baila") {
+      const beat = g * 3.8;
+      const sway = Math.sin(beat);
+      const bounce = Math.abs(Math.sin(beat * 2));
+      t.hipY = -0.035 * (1 - bounce) * chibiScale;
+      t.hipX = sway * 0.03 * chibiScale;
+      t.hipRz = sway * 0.08;
+      t.chestRy = -sway * 0.18;
+      t.headRz = sway * 0.1;
+      t.armLrz = -drop + 0.62 + sway * 0.28;
+      t.elbowLry = -1.05 + sway * 0.3;
+      t.armRrz = drop - 0.62 + sway * 0.28;
+      t.elbowRry = 1.05 + sway * 0.3;
+      t.happyEye = 0.65;
+      t.smileL = 0.72;
+      t.smileR = 0.72;
+      t.earPerk = 0.45;
+      t.tailEnergy = 1.5;
     } else if (activeGesture === "dance_umapyoi") {
       const cycle = g % 4.5 / 4.5;
       if (cycle < 0.34) {

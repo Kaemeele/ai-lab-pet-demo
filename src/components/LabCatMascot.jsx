@@ -14,30 +14,29 @@ const MODELS = [
   { id: "chibi", label: "Chibi Race", url: "/models/agnes_chibi_race.glb", isChibi: true, hasGlasses: false },
 ];
 
-const EXPRESSIONS = [
-  { id: "smile", label: "Sonrisa" },
-  { id: "smug", label: "Confiada" },
-  { id: "surprised", label: "Sorpresa" },
-  { id: "angry", label: "Enojada" },
-  { id: "sad", label: "Triste" },
+const DANCES = [
+  { id: "dance_umapyoi", label: "Umapyoi", durationMs: 6500 },
+  { id: "dance_idol_sway", label: "Idol Sway", durationMs: 6800 },
+  { id: "agnes_baila", label: "Agnes baila", durationMs: 5600 },
+  { id: "dance_victory", label: "Victoria", durationMs: 5400 },
+];
+
+const COMBAT_MOVES = [
+  { id: "combat_guard", label: "En guardia", durationMs: 3600 },
+  { id: "combat_attack", label: "Ataque", durationMs: 2800 },
+  { id: "combat_dodge", label: "Esquivar", durationMs: 2600 },
+  { id: "combat_counter", label: "Contraataque", durationMs: 3200 },
 ];
 
 const GESTURES = [
-  { id: "saludo_paddock", label: "Saludo" },
-  { id: "manos_en_cintura", label: "Cintura" },
-  { id: "risa_cientifica", label: "Risa" },
-  { id: "pensativa", label: "Pensativa" },
-  { id: "estiramiento", label: "Estirar" },
-];
-
-const DANCES = [
-  { id: "dance_umapyoi", label: "Umapyoi" },
-  { id: "six_seven", label: "Six Seven" },
-  { id: "floss_fortnite", label: "Floss" },
-  { id: "default_dance_fortnite", label: "Default" },
-  { id: "take_the_l_fortnite", label: "Take the L" },
-  { id: "orange_justice", label: "Orange" },
-  { id: "happy_jump", label: "Salto" },
+  { id: "ajustar_lentes", label: "Lentes", durationMs: 3600 },
+  { id: "saludo_paddock", label: "Saludo", durationMs: 3800 },
+  { id: "manos_en_cintura", label: "Cintura", durationMs: 4200 },
+  { id: "risa_cientifica", label: "Risa", durationMs: 4000 },
+  { id: "pensativa", label: "Pensativa", durationMs: 4200 },
+  { id: "estiramiento", label: "Estirar", durationMs: 4400 },
+  { id: "angry", label: "Enojada", durationMs: 2600 },
+  { id: "sad", label: "Triste", durationMs: 2800 },
 ];
 
 export default function LabCatMascot({ state = "idle", expression = "none", onPoke, onAnimationStart }) {
@@ -53,7 +52,7 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadingModel, setLoadingModel] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState("expresiones");
+  const [activeTab, setActiveTab] = useState("bailes");
 
   useEffect(() => {
     stateRef.current =
@@ -261,12 +260,8 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
     };
   }, [activeModel]);
 
-  const gestureItems = activeModel.hasGlasses
-    ? [{ id: "ajustar_lentes", label: "Monóculo" }, ...GESTURES]
-    : GESTURES;
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", flex: 1, minHeight: 0 }}>
       {/* Selector de modelo + Reset */}
       <div style={{ display: "flex", gap: 6, justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", gap: 6 }}>
@@ -307,7 +302,8 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
         style={{
           position: "relative",
           width: "100%",
-          height: 320,
+          flex: 1,
+          minHeight: 300,
           borderRadius: 16,
           overflow: "hidden",
           background:
@@ -355,9 +351,9 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", gap: 4 }}>
             {[
-              { id: "expresiones", label: "Expresiones" },
-              { id: "gestos", label: "Gestos" },
               { id: "bailes", label: "Bailes" },
+              { id: "combate", label: "Combate" },
+              { id: "gestos", label: "Gestos" },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -383,35 +379,7 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
         </div>
 
         {panelOpen && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
-            {activeTab === "expresiones" &&
-              EXPRESSIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="chip-mini"
-                  onClick={() => {
-                    rigRef.current?.triggerReaction(item.id);
-                    onAnimationStart?.(2800);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            {activeTab === "gestos" &&
-              gestureItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="chip-mini"
-                  onClick={() => {
-                    rigRef.current?.triggerReaction(item.id);
-                    onAnimationStart?.(4000);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
             {activeTab === "bailes" &&
               DANCES.map((item) => (
                 <button
@@ -420,7 +388,35 @@ export default function LabCatMascot({ state = "idle", expression = "none", onPo
                   className="chip-mini"
                   onClick={() => {
                     rigRef.current?.triggerDance(item.id);
-                    onAnimationStart?.(5400);
+                    onAnimationStart?.(item.durationMs);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            {activeTab === "combate" &&
+              COMBAT_MOVES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip-mini"
+                  onClick={() => {
+                    rigRef.current?.triggerReaction(item.id);
+                    onAnimationStart?.(item.durationMs);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            {activeTab === "gestos" &&
+              GESTURES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="chip-mini"
+                  onClick={() => {
+                    rigRef.current?.triggerReaction(item.id);
+                    onAnimationStart?.(item.durationMs);
                   }}
                 >
                   {item.label}
